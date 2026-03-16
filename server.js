@@ -5,7 +5,6 @@ const path = require('path');
 
 const app = express();
 const PORT = 4040;
-const DATA_FILE = path.join(__dirname, 'data', 'todos.json');
 const USERS_FILE = path.join(__dirname, 'data', 'users.json');
 
 app.use(cors());
@@ -34,23 +33,47 @@ function writeUsers(data) {
   fs.writeFileSync(USERS_FILE, JSON.stringify(data, null, 2));
 }
 
-function readTodos() {
+function getTodosFile(username) {
+  return path.join(__dirname, 'data', `todos_${username}.json`);
+}
+
+function readTodos(username) {
   try {
-    if (!fs.existsSync(DATA_FILE)) {
+    const file = getTodosFile(username);
+    if (!fs.existsSync(file)) {
       return [];
     }
-    const data = fs.readFileSync(DATA_FILE, 'utf8');
+    const data = fs.readFileSync(file, 'utf8');
     return JSON.parse(data);
   } catch (err) {
     return [];
   }
 }
 
-function writeTodos(todos) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(todos, null, 2));
+function writeTodos(username, todos) {
+  const file = getTodosFile(username);
+  fs.writeFileSync(file, JSON.stringify(todos, null, 2));
 }
 
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/login', (req, res) => {
+  const { username, password } = req.body;
+  const userData = readUsers();
+  
+  const user = userData.users.find(u => u.username === username && u.password === password);
+  if (user) {
+    res.json({ success: true, isAdmin: username === 'admin' });
+  } else {
+    res.json({ success: false, message: 'Invalid username or password' });
+  }
+});
+
+app.get('/api/users', (req, res) => {
+  const userData = readUsers();
+  const users = userData.users.map(u => u.username);
+  res.json({ users });
+});
+
+app.post('/api/users', (req, res) => {
   const { username, password } = req.body;
   const userData = readUsers();
   
@@ -68,49 +91,71 @@ app.post('/api/auth/register', (req, res) => {
   res.json({ success: true });
 });
 
-app.post('/api/auth/login', (req, res) => {
-  const { username, password } = req.body;
+app.delete('/api/users/:username', (req, res) => {
   const userData = readUsers();
+  const username = req.params.username;
   
-  const user = userData.users.find(u => u.username === username && u.password === password);
-  if (user) {
-    res.json({ success: true });
-  } else {
-    res.json({ success: false, message: 'Invalid username or password' });
+  if (username === 'admin') {
+    return res.json({ success: false, message: 'Cannot delete admin' });
   }
+  
+  const index = userData.users.findIndex(u => u.username === username);
+  if (index !== -1) {
+    userData.users.splice(index, 1);
+    writeUsers(userData);
+    
+    const todoFile = getTodosFile(username);
+    if (fs.existsSync(todoFile)) {
+      fs.unlinkSync(todoFile);
+    }
+  }
+  res.json({ success: true });
 });
 
 app.get('/api/todos', (req, res) => {
-  res.json(readTodos());
+  const username = req.query.user;
+  if (!username) {
+    return res.json([]);
+  }
+  res.json(readTodos(username));
 });
 
 app.post('/api/todos', (req, res) => {
-  const todos = readTodos();
-  const { text, completed } = req.body;
-  if (text) {
-    todos.push({ text, completed: completed || false });
-    writeTodos(todos);
+  const { username, text, completed } = req.body;
+  if (!username || !text) {
+    return res.json([]);
   }
+  const todos = readTodos(username);
+  todos.push({ text, completed: completed || false });
+  writeTodos(username, todos);
   res.json(todos);
 });
 
 app.put('/api/todos/:index', (req, res) => {
-  const todos = readTodos();
+  const username = req.query.user;
   const index = parseInt(req.params.index);
+  if (!username) {
+    return res.json([]);
+  }
+  const todos = readTodos(username);
   if (todos[index]) {
     if (req.body.text !== undefined) todos[index].text = req.body.text;
     if (req.body.completed !== undefined) todos[index].completed = req.body.completed;
-    writeTodos(todos);
+    writeTodos(username, todos);
   }
   res.json(todos);
 });
 
 app.delete('/api/todos/:index', (req, res) => {
-  const todos = readTodos();
+  const username = req.query.user;
   const index = parseInt(req.params.index);
+  if (!username) {
+    return res.json([]);
+  }
+  const todos = readTodos(username);
   if (todos[index]) {
     todos.splice(index, 1);
-    writeTodos(todos);
+    writeTodos(username, todos);
   }
   res.json(todos);
 });

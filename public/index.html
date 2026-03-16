@@ -44,10 +44,10 @@
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-    .auth-screen, .register-screen {
+    .login-screen, .app-screen, .admin-screen {
       display: none;
     }
-    .auth-screen.active, .register-screen.active, .app-screen.active {
+    .login-screen.active, .app-screen.active, .admin-screen.active {
       display: block;
     }
     .card {
@@ -108,14 +108,17 @@
       transform: translateY(-2px);
       box-shadow: var(--glow);
     }
-    .btn-secondary {
-      background: transparent;
-      border: 1px solid var(--card-border);
-      margin-top: 15px;
+    .btn-small {
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      width: auto;
     }
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.1);
-      box-shadow: none;
+    .btn-danger {
+      background: #dc3545;
+    }
+    .btn-danger:hover {
+      background: #c82333;
+      box-shadow: 0 0 20px rgba(220, 53, 69, 0.4);
     }
     .link {
       text-align: center;
@@ -281,15 +284,62 @@
       margin-bottom: 15px;
       font-size: 0.9rem;
     }
+    .admin-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .admin-tab {
+      flex: 1;
+      padding: 12px;
+      background: var(--input-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .admin-tab.active {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+    .admin-content {
+      display: none;
+    }
+    .admin-content.active {
+      display: block;
+    }
+    .user-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .user-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 15px;
+      background: var(--input-bg);
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .user-item span {
+      flex: none;
+      font-size: 1rem;
+    }
+    .user-item .delete-btn {
+      font-size: 1.2rem;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>Todo List</h1>
     
-    <div class="auth-screen active" id="loginScreen">
+    <div class="login-screen active" id="loginScreen">
       <div class="card">
-        <h2>Welcome Back</h2>
+        <h2>Sign In</h2>
         <div class="error" id="loginError"></div>
         <div class="form-group">
           <label>Username</label>
@@ -300,28 +350,6 @@
           <input type="password" id="loginPassword" placeholder="Enter password">
         </div>
         <button class="btn" onclick="login()">Sign In</button>
-        <div class="link">
-          Don't have an account? <a onclick="showRegister()">Create one</a>
-        </div>
-      </div>
-    </div>
-
-    <div class="register-screen" id="registerScreen">
-      <div class="card">
-        <h2>Create Account</h2>
-        <div class="error" id="registerError"></div>
-        <div class="form-group">
-          <label>Username</label>
-          <input type="text" id="regUsername" placeholder="Choose username">
-        </div>
-        <div class="form-group">
-          <label>Password</label>
-          <input type="password" id="regPassword" placeholder="Choose password">
-        </div>
-        <button class="btn" onclick="register()">Create Account</button>
-        <div class="link">
-          Already have an account? <a onclick="showLogin()">Sign in</a>
-        </div>
       </div>
     </div>
 
@@ -340,25 +368,65 @@
       <ul id="todoList"></ul>
       <div class="stats" id="stats"></div>
     </div>
+
+    <div class="admin-screen" id="adminScreen">
+      <div class="header">
+        <div class="user-info">
+          <div class="user-avatar" style="background: linear-gradient(135deg, #ffd700, #ffaa00);">A</div>
+          <span>Admin Panel</span>
+        </div>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+      </div>
+      <div class="admin-tabs">
+        <div class="admin-tab active" onclick="showAdminTab('my-tasks')">My Tasks</div>
+        <div class="admin-tab" onclick="showAdminTab('manage-users')">Manage Users</div>
+      </div>
+      
+      <div class="admin-content active" id="my-tasks">
+        <div class="input-group">
+          <input type="text" class="todo-input" id="adminTodoInput" placeholder="Add a new task...">
+          <button class="add-btn" onclick="addTodo()">Add</button>
+        </div>
+        <ul id="adminTodoList"></ul>
+        <div class="stats" id="adminStats"></div>
+      </div>
+      
+      <div class="admin-content" id="manage-users">
+        <div class="card" style="padding: 20px; margin-bottom: 20px;">
+          <h3 style="margin-bottom: 15px; font-size: 1.1rem;">Create New User</h3>
+          <div class="form-group">
+            <input type="text" id="newUsername" placeholder="Username">
+          </div>
+          <div class="form-group">
+            <input type="password" id="newPassword" placeholder="Password">
+          </div>
+          <button class="btn" onclick="createUser()">Create User</button>
+          <div class="error" id="createUserError"></div>
+        </div>
+        <h3 style="margin-bottom: 15px; font-size: 1.1rem;">Existing Users</h3>
+        <div class="user-list" id="userList"></div>
+      </div>
+    </div>
   </div>
 
   <script>
     let currentUser = null;
+    let isAdmin = false;
     let todos = [];
 
     function showScreen(screen) {
-      document.querySelectorAll('.auth-screen, .register-screen, .app-screen').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.login-screen, .app-screen, .admin-screen').forEach(s => s.classList.remove('active'));
       screen.classList.add('active');
     }
 
-    function showLogin() {
-      document.getElementById('loginError').textContent = '';
-      showScreen(document.getElementById('loginScreen'));
-    }
-
-    function showRegister() {
-      document.getElementById('registerError').textContent = '';
-      showScreen(document.getElementById('registerScreen'));
+    function showAdminTab(tab) {
+      document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.admin-content').forEach(c => c.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById(tab).classList.add('active');
+      if (tab === 'manage-users') {
+        loadUsers();
+      }
     }
 
     async function login() {
@@ -375,27 +443,42 @@
       
       if (data.success) {
         currentUser = username;
-        document.getElementById('userAvatar').textContent = username.charAt(0).toUpperCase();
-        document.getElementById('welcomeUser').textContent = `Hello, ${username}!`;
+        isAdmin = data.isAdmin;
         document.getElementById('loginUsername').value = '';
         document.getElementById('loginPassword').value = '';
-        showScreen(document.getElementById('appScreen'));
-        render();
+        
+        if (isAdmin) {
+          document.getElementById('userAvatar').textContent = 'A';
+          showScreen(document.getElementById('adminScreen'));
+          renderAdminTodos();
+        } else {
+          document.getElementById('userAvatar').textContent = username.charAt(0).toUpperCase();
+          document.getElementById('welcomeUser').textContent = `Hello, ${username}!`;
+          showScreen(document.getElementById('appScreen'));
+          render();
+        }
       } else {
         document.getElementById('loginError').textContent = data.message;
       }
     }
 
-    async function register() {
-      const username = document.getElementById('regUsername').value.trim();
-      const password = document.getElementById('regPassword').value;
+    async function loadUsers() {
+      const res = await fetch('/api/users');
+      const data = await res.json();
+      const list = document.getElementById('userList');
+      list.innerHTML = data.users.map(user => `
+        <div class="user-item">
+          <span>${user}</span>
+          ${user !== 'admin' ? `<button class="delete-btn" onclick="deleteUser('${user}')">×</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function createUser() {
+      const username = document.getElementById('newUsername').value.trim();
+      const password = document.getElementById('newPassword').value;
       
-      if (!username || !password) {
-        document.getElementById('registerError').textContent = 'Please fill in all fields';
-        return;
-      }
-      
-      const res = await fetch('/api/auth/register', {
+      const res = await fetch('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })
@@ -404,26 +487,37 @@
       const data = await res.json();
       
       if (data.success) {
-        currentUser = username;
-        document.getElementById('userAvatar').textContent = username.charAt(0).toUpperCase();
-        document.getElementById('welcomeUser').textContent = `Hello, ${username}!`;
-        document.getElementById('regUsername').value = '';
-        document.getElementById('regPassword').value = '';
-        showScreen(document.getElementById('appScreen'));
-        render();
+        document.getElementById('newUsername').value = '';
+        document.getElementById('newPassword').value = '';
+        document.getElementById('createUserError').textContent = '';
+        loadUsers();
       } else {
-        document.getElementById('registerError').textContent = data.message;
+        document.getElementById('createUserError').textContent = data.message;
+      }
+    }
+
+    async function deleteUser(username) {
+      if (confirm(`Delete user "${username}" and all their tasks?`)) {
+        await fetch(`/api/users/${username}`, { method: 'DELETE' });
+        loadUsers();
       }
     }
 
     function logout() {
       currentUser = null;
+      isAdmin = false;
       todos = [];
-      showLogin();
+      showScreen(document.getElementById('loginScreen'));
     }
 
     async function loadTodos() {
-      const res = await fetch('/api/todos');
+      const user = isAdmin ? 'admin' : currentUser;
+      const res = await fetch(`/api/todos?user=${user}`);
+      return await res.json();
+    }
+
+    async function loadAdminTodos() {
+      const res = await fetch('/api/todos?user=admin');
       return await res.json();
     }
 
@@ -440,33 +534,71 @@
       updateStats();
     }
 
+    async function renderAdminTodos() {
+      todos = await loadAdminTodos();
+      const list = document.getElementById('adminTodoList');
+      list.innerHTML = todos.map((todo, i) => `
+        <li class="${todo.completed ? 'completed' : ''}">
+          <div class="checkbox" onclick="toggleAdminTodo(${i})"></div>
+          <span>${todo.text}</span>
+          <button class="delete-btn" onclick="deleteAdminTodo(${i})">×</button>
+        </li>
+      `).join('');
+      updateAdminStats();
+    }
+
     async function addTodo() {
-      const input = document.getElementById('todoInput');
+      const inputId = isAdmin ? 'adminTodoInput' : 'todoInput';
+      const input = document.getElementById(inputId);
       const text = input.value.trim();
+      
       if (text) {
+        const user = isAdmin ? 'admin' : currentUser;
         await fetch('/api/todos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, completed: false })
+          body: JSON.stringify({ username: user, text, completed: false })
         });
         input.value = '';
-        render();
+        if (isAdmin) {
+          renderAdminTodos();
+        } else {
+          render();
+        }
       }
     }
 
     async function toggleTodo(index) {
       const todo = todos[index];
-      await fetch(`/api/todos/${index}`, {
+      const user = isAdmin ? 'admin' : currentUser;
+      await fetch(`/api/todos/${index}?user=${user}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ completed: !todo.completed })
       });
-      render();
+      if (isAdmin) {
+        renderAdminTodos();
+      } else {
+        render();
+      }
     }
 
     async function deleteTodo(index) {
-      await fetch(`/api/todos/${index}`, { method: 'DELETE' });
-      render();
+      const user = isAdmin ? 'admin' : currentUser;
+      await fetch(`/api/todos/${index}?user=${user}`, { method: 'DELETE' });
+      if (isAdmin) {
+        renderAdminTodos();
+      } else {
+        render();
+      }
+    }
+
+    async function toggleAdminTodo(index) {
+      await toggleTodo(index);
+    }
+
+    async function deleteAdminTodo(index) {
+      await deleteTodo(index);
     }
 
     function updateStats() {
@@ -474,16 +606,21 @@
       document.getElementById('stats').textContent = `${completed} of ${todos.length} tasks completed`;
     }
 
+    function updateAdminStats() {
+      const completed = todos.filter(t => t.completed).length;
+      document.getElementById('adminStats').textContent = `${completed} of ${todos.length} tasks completed`;
+    }
+
     document.getElementById('todoInput').addEventListener('keypress', e => {
+      if (e.key === 'Enter') addTodo();
+    });
+
+    document.getElementById('adminTodoInput').addEventListener('keypress', e => {
       if (e.key === 'Enter') addTodo();
     });
 
     document.getElementById('loginPassword').addEventListener('keypress', e => {
       if (e.key === 'Enter') login();
-    });
-
-    document.getElementById('regPassword').addEventListener('keypress', e => {
-      if (e.key === 'Enter') register();
     });
   </script>
 </body>
